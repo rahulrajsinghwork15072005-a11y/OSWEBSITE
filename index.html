@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>OS Visualizer by RRS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="scanlines"></div>
+    <div class="noise-overlay"></div>
+    <div class="corner-decoration top-left">◢</div>
+    <div class="corner-decoration top-right">◣</div>
+    <div class="corner-decoration bottom-left">◥</div>
+    <div class="corner-decoration bottom-right">◤</div>
+
+    <div class="xp-container">
+        <!-- TASKBAR -->
+        <div class="xp-taskbar">
+            <div class="taskbar-left">
+                <div class="start-button">
+                    <span class="start-orb">💿</span>
+                    <span>OS VISUALIZER</span>
+                </div>
+                <div class="taskbar-tabs">
+                    <div class="tab-btn active" data-tab="cpu">⚡ CPU</div>
+                    <div class="tab-btn" data-tab="deadlock">⛓️ DEADLOCK</div>
+                    <div class="tab-btn" data-tab="disk">💽 DISK</div>
+                    <div class="tab-btn" data-tab="memory">🧠 MEMORY</div>
+                    <div class="tab-btn" data-tab="compare">📊 COMPARE</div>
+                    <div class="tab-btn" data-tab="ipc">🔗 IPC/SYNC</div>
+                </div>
+            </div>
+            <div class="taskbar-right">
+                <div class="sys-tray">
+                    <span id="clockDisplay">00:00:00</span>
+                    <span class="tray-icon">📶</span>
+                    <span class="tray-icon">🔊</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desktop-area">
+
+            <!-- ========= TAB: CPU SCHEDULING ========= -->
+            <div class="tab-content active" id="tab-cpu">
+                <div class="xp-window">
+                    <div class="window-title-bar">
+                        <div class="title-left"><span class="window-icon">⚡</span><span>CPU SCHEDULING — GANTT + METRICS DASHBOARD</span></div>
+                        <div class="window-controls"><span class="ctrl-btn minimize">─</span><span class="ctrl-btn maximize">□</span><span class="ctrl-btn close">✕</span></div>
+                    </div>
+                    <div class="window-content">
+                        <div class="toolbar-row">
+                            <div class="control-group">
+                                <label class="retro-label">🎛️ ALGORITHM</label>
+                                <select id="algoSelect" class="retro-select">
+                                    <option value="fcfs">📥 FCFS — First Come First Served</option>
+                                    <option value="sjf_np">⚡ SJF — Shortest Job First (NP)</option>
+                                    <option value="srtf">⏱️ SRTF — Shortest Remaining Time</option>
+                                    <option value="priority_np">🎖️ Priority (Non-Preemptive)</option>
+                                    <option value="priority_p">🎖️ Priority (Preemptive)</option>
+                                    <option value="rr">🔄 Round Robin</option>
+                                    <option value="hrrn">📈 HRRN</option>
+                                    <option value="ljf_np">🐢 LJF — Longest Job First</option>
+                                    <option value="mlfq">🏗️ MLFQ — Multi-Level Feedback</option>
+                                    <option value="edf">⏰ EDF — Earliest Deadline First</option>
+                                </select>
+                            </div>
+                            <div class="control-group" id="quantumGroup">
+                                <label class="retro-label">⏲️ QUANTUM</label>
+                                <input type="number" id="timeQuantum" value="3" min="1" class="retro-input" style="width:60px">
+                            </div>
+                            <div class="control-group" id="deadlineGroup" style="display:none">
+                                <label class="retro-label">📅 DEADLINES</label>
+                                <span class="hint-text">set in table →</span>
+                            </div>
+                            <div class="btn-group">
+                                <button id="runSchedulingBtn" class="xp-button primary">▶ RUN</button>
+                                <button id="addProcessBtn" class="xp-button">+ ADD</button>
+                                <button id="randomProcessBtn" class="xp-button">🎲 RANDOM</button>
+                                <button id="clearProcessBtn" class="xp-button danger">🗑️ CLEAR</button>
+                            </div>
+                        </div>
+
+                        <!-- Process Table -->
+                        <div class="table-wrapper">
+                            <table class="retro-table" id="processTable">
+                                <thead><tr>
+                                    <th>PID</th><th>ARRIVAL</th><th>BURST</th><th>PRIORITY</th><th>DEADLINE</th><th>COLOR</th><th>⚙️</th>
+                                </tr></thead>
+                                <tbody id="processTableBody"></tbody>
+                            </table>
+                        </div>
+
+                        <!-- Gantt + Ready Queue -->
+                        <div class="split-gantt-ready">
+                            <div class="gantt-area">
+                                <div class="section-badge">📊 GANTT CHART — ANIMATED EXECUTION</div>
+                                <div class="gantt-wrapper">
+                                    <canvas id="ganttCanvas" class="retro-canvas gantt-canvas"></canvas>
+                                </div>
+                                <div class="animation-controls">
+                                    <button id="playPauseBtn" class="xp-button primary">▶ PLAY</button>
+                                    <button id="stepBackBtn" class="xp-button">⏪</button>
+                                    <button id="stepForwardBtn" class="xp-button">⏩</button>
+                                    <button id="resetAnimBtn" class="xp-button">⏮ RESET</button>
+                                    <input type="range" id="timelineSlider" min="0" max="0" value="0" class="retro-slider">
+                                    <label class="retro-label">⚡</label>
+                                    <input type="number" id="speedRange" value="400" min="50" max="2000" step="50" class="retro-input" style="width:65px">
+                                    <span class="hint-text">ms/step</span>
+                                </div>
+                            </div>
+
+                            <div class="side-panels">
+                                <div class="ready-queue-panel">
+                                    <div class="section-badge">📋 READY QUEUE</div>
+                                    <div id="readyQueueList" class="ready-queue-box">— awaiting simulation —</div>
+                                    <div id="currentRunning" class="current-running-badge">🏃 RUNNING: none</div>
+                                </div>
+                                <div class="state-diagram-panel">
+                                    <div class="section-badge">🔄 PROCESS STATES</div>
+                                    <canvas id="stateDiagramCanvas" class="retro-canvas state-canvas"></canvas>
+                                </div>
+                                <div class="mini-metrics-panel">
+                                    <div class="section-badge">📈 LIVE METRICS</div>
+                                    <div id="liveMetrics" class="live-metrics-box">—</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Timeline Progress -->
+                        <div class="timeline-progress-bar">
+                            <div id="timelineProgress" class="timeline-fill"></div>
+                        </div>
+
+                        <!-- Stats Dashboard -->
+                        <div id="cpuStats" class="stats-dashboard">
+                            <div class="stats-placeholder">💾 click RUN to see metrics dashboard</div>
+                        </div>
+
+                        <!-- Metrics Charts Row -->
+                        <div class="metrics-charts-row" id="metricsChartsRow" style="display:none">
+                            <div class="mini-chart-box">
+                                <div class="chart-label">Waiting Time per Process</div>
+                                <canvas id="waitingTimeChart" height="120"></canvas>
+                            </div>
+                            <div class="mini-chart-box">
+                                <div class="chart-label">Turnaround Time per Process</div>
+                                <canvas id="turnaroundChart" height="120"></canvas>
+                            </div>
+                            <div class="mini-chart-box">
+                                <div class="chart-label">CPU Utilization Timeline</div>
+                                <canvas id="utilizationChart" height="120"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========= TAB: DEADLOCK ========= -->
+            <div class="tab-content" id="tab-deadlock">
+                <div class="xp-window">
+                    <div class="window-title-bar">
+                        <div class="title-left"><span class="window-icon">⛓️</span><span>DEADLOCK — BANKER'S ALGORITHM + DETECTION + WAIT-FOR GRAPH</span></div>
+                        <div class="window-controls"><span class="ctrl-btn minimize">─</span><span class="ctrl-btn maximize">□</span><span class="ctrl-btn close">✕</span></div>
+                    </div>
+                    <div class="window-content">
+                        <div class="deadlock-split">
+                            <!-- Banker's -->
+                            <div class="deadlock-card">
+                                <div class="card-header">🏦 BANKER'S ALGORITHM</div>
+                                <div class="inline-group">
+                                    <label class="retro-label">Processes</label>
+                                    <input type="number" id="bankerProcCount" value="4" min="1" max="8" class="retro-input small">
+                                    <label class="retro-label">Resources</label>
+                                    <input type="number" id="bankerResCount" value="3" min="1" max="6" class="retro-input small">
+                                    <button id="initBankerMatrix" class="xp-button secondary">⟳ INIT</button>
+                                    <button id="randomBankerBtn" class="xp-button">🎲</button>
+                                </div>
+                                <div id="bankerMatricesPanel" class="matrix-panel"></div>
+                                <div class="btn-group">
+                                    <button id="checkSafeBtn" class="xp-button primary">🔒 CHECK SAFETY</button>
+                                    <button id="bankerRequestBtn" class="xp-button">📨 SIMULATE REQUEST</button>
+                                    <button id="stepByStepBtn" class="xp-button">🔍 STEP-BY-STEP</button>
+                                </div>
+                                <div id="bankerStepPanel" class="step-panel" style="display:none"></div>
+                                <div id="bankerResult" class="result-area"></div>
+                                <canvas id="bankerGraphCanvas" class="retro-canvas" style="margin-top:12px; height:180px;"></canvas>
+                            </div>
+
+                            <!-- Detection -->
+                            <div class="deadlock-card">
+                                <div class="card-header">🔍 DETECTION + WAIT-FOR GRAPH</div>
+                                <div class="inline-group">
+                                    <label class="retro-label">Processes</label>
+                                    <input type="number" id="detectProcCount" value="4" min="1" max="8" class="retro-input small">
+                                    <label class="retro-label">Resources</label>
+                                    <input type="number" id="detectResCount" value="2" min="1" max="6" class="retro-input small">
+                                    <button id="initDetectionMatrices" class="xp-button secondary">⟳ INIT</button>
+                                    <button id="randomDetectBtn" class="xp-button">🎲</button>
+                                </div>
+                                <div id="detectionMatricesPanel" class="matrix-panel"></div>
+                                <div class="btn-group">
+                                    <button id="runDetectionBtn" class="xp-button primary">🚨 DETECT DEADLOCK</button>
+                                    <button id="resolveDeadlockBtn" class="xp-button">🔓 SUGGEST RESOLUTION</button>
+                                </div>
+                                <canvas id="waitForGraphCanvas" class="retro-canvas" style="margin-top:12px; height:260px;"></canvas>
+                                <div id="detectionResult" class="result-area"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========= TAB: DISK ========= -->
+            <div class="tab-content" id="tab-disk">
+                <div class="xp-window">
+                    <div class="window-title-bar">
+                        <div class="title-left"><span class="window-icon">💽</span><span>DISK SCHEDULING — ANIMATED SEEK + SEEK COST COMPARISON</span></div>
+                        <div class="window-controls"><span class="ctrl-btn minimize">─</span><span class="ctrl-btn maximize">□</span><span class="ctrl-btn close">✕</span></div>
+                    </div>
+                    <div class="window-content">
+                        <div class="toolbar-row">
+                            <div class="control-group">
+                                <label class="retro-label">Algorithm</label>
+                                <select id="diskAlgoSelect" class="retro-select">
+                                    <option value="fcfs">FCFS</option>
+                                    <option value="sstf">SSTF</option>
+                                    <option value="scan">SCAN</option>
+                                    <option value="cscan">C-SCAN</option>
+                                    <option value="look">LOOK</option>
+                                    <option value="clook">C-LOOK</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label class="retro-label">Start Track</label>
+                                <input type="number" id="diskStart" value="50" class="retro-input" style="width:70px">
+                            </div>
+                            <div class="control-group">
+                                <label class="retro-label">Max Track</label>
+                                <input type="number" id="diskMax" value="199" class="retro-input" style="width:70px">
+                            </div>
+                            <div class="control-group" style="flex:1">
+                                <label class="retro-label">Requests (comma separated)</label>
+                                <input type="text" id="diskRequests" value="98,183,37,122,14,124,65,67" class="retro-input" style="width:100%">
+                            </div>
+                            <div class="btn-group">
+                                <button id="runDiskBtn" class="xp-button primary">💿 SIMULATE</button>
+                                <button id="randomDiskBtn" class="xp-button">🎲 RANDOM</button>
+                                <button id="compareAllDiskBtn" class="xp-button">📊 COMPARE ALL</button>
+                            </div>
+                        </div>
+
+                        <!-- Disk visualization -->
+                        <div class="disk-visual-area">
+                            <div class="disk-platter-view">
+                                <div class="section-badge">💾 DISK ARM ANIMATION</div>
+                                <canvas id="diskCanvas" class="retro-canvas disk-canvas"></canvas>
+                            </div>
+                            <div class="disk-path-view">
+                                <div class="section-badge">📈 SEEK PATH GRAPH</div>
+                                <canvas id="diskPathCanvas" class="retro-canvas disk-canvas"></canvas>
+                            </div>
+                        </div>
+
+                        <div id="diskStats" class="stats-panel">📀 Total seek movement: —</div>
+
+                        <!-- Disk comparison chart -->
+                        <div id="diskCompareArea" style="display:none; margin-top:16px;">
+                            <div class="section-badge">📊 ALL ALGORITHMS SEEK COMPARISON</div>
+                            <canvas id="diskCompareChart" class="retro-canvas" style="height:200px;"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========= TAB: MEMORY ========= -->
+            <div class="tab-content" id="tab-memory">
+                <div class="xp-window">
+                    <div class="window-title-bar">
+                        <div class="title-left"><span class="window-icon">🧠</span><span>MEMORY — PAGING + SEGMENTATION + VIRTUAL MEMORY</span></div>
+                        <div class="window-controls"><span class="ctrl-btn minimize">─</span><span class="ctrl-btn maximize">□</span><span class="ctrl-btn close">✕</span></div>
+                    </div>
+                    <div class="window-content">
+                        <div class="memory-tabs">
+                            <div class="mem-tab active" data-mtab="paging">📄 PAGE REPLACEMENT</div>
+                            <div class="mem-tab" data-mtab="segmentation">🗂️ SEGMENTATION</div>
+                            <div class="mem-tab" data-mtab="virtual">🌐 VIRTUAL MEMORY MAP</div>
+                        </div>
+
+                        <!-- Paging Sub-Tab -->
+                        <div class="mem-tab-content active" id="mtab-paging">
+                            <div class="toolbar-row">
+                                <div class="control-group">
+                                    <label class="retro-label">Algorithm</label>
+                                    <select id="pageAlgoSelect" class="retro-select">
+                                        <option value="fifo">FIFO</option>
+                                        <option value="lru">LRU</option>
+                                        <option value="optimal">OPTIMAL</option>
+                                        <option value="clock">CLOCK (Second Chance)</option>
+                                        <option value="lfu">LFU</option>
+                                    </select>
+                                </div>
+                                <div class="control-group">
+                                    <label class="retro-label">Frames</label>
+                                    <input type="number" id="frameCount" value="3" min="1" max="8" class="retro-input" style="width:60px">
+                                </div>
+                                <div class="control-group" style="flex:1">
+                                    <label class="retro-label">Reference String</label>
+                                    <input type="text" id="refString" value="7,0,1,2,0,3,0,4,2,3,0,3,2" class="retro-input" style="width:100%">
+                                </div>
+                                <div class="btn-group">
+                                    <button id="runPagingBtn" class="xp-button primary">🧩 SIMULATE</button>
+                                    <button id="randomRefBtn" class="xp-button">🎲 RANDOM</button>
+                                    <button id="comparePageAlgosBtn" class="xp-button">📊 COMPARE ALL</button>
+                                </div>
+                            </div>
+
+                            <div class="paging-visual-area">
+                                <div class="page-frames-view">
+                                    <div class="section-badge">🗃️ FRAME STATE OVER TIME</div>
+                                    <canvas id="pagingCanvas" class="retro-canvas" style="height:200px;"></canvas>
+                                </div>
+                                <div class="page-stats-view">
+                                    <div class="section-badge">📊 FAULT HEATMAP</div>
+                                    <canvas id="pagingHeatmap" class="retro-canvas" style="height:200px;"></canvas>
+                                </div>
+                            </div>
+                            <div id="pagingStats" class="stats-panel">📄 Page faults: —</div>
+
+                            <div id="pageCompareArea" style="display:none; margin-top:16px;">
+                                <div class="section-badge">📊 PAGE FAULT COMPARISON</div>
+                                <canvas id="pageCompareChart" class="retro-canvas" style="height:180px;"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Segmentation Sub-Tab -->
+                        <div class="mem-tab-content" id="mtab-segmentation">
+                            <div class="section-badge">🗂️ MEMORY SEGMENTATION VISUALIZER</div>
+                            <div class="inline-group" style="margin:16px 0">
+                                <label class="retro-label">Total Memory (KB)</label>
+                                <input type="number" id="totalMemKB" value="1024" class="retro-input" style="width:80px">
+                                <button id="initSegBtn" class="xp-button secondary">⟳ INIT</button>
+                                <button id="addSegmentBtn" class="xp-button primary">+ ADD SEGMENT</button>
+                                <button id="compactMemBtn" class="xp-button">⟳ COMPACT</button>
+                                <button id="randomSegBtn" class="xp-button">🎲 RANDOM FILL</button>
+                            </div>
+                            <div class="seg-split">
+                                <canvas id="segCanvas" class="retro-canvas" style="flex:2; height:320px;"></canvas>
+                                <div class="seg-table-area">
+                                    <div class="section-badge" style="margin-bottom:8px">📋 SEGMENT TABLE</div>
+                                    <div id="segTableDiv"></div>
+                                    <div id="segStats" class="stats-panel" style="margin-top:12px">—</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Virtual Memory Map -->
+                        <div class="mem-tab-content" id="mtab-virtual">
+                            <div class="section-badge">🌐 VIRTUAL ADDRESS SPACE MAP</div>
+                            <div class="inline-group" style="margin:16px 0">
+                                <label class="retro-label">Process</label>
+                                <select id="virtualProcSelect" class="retro-select">
+                                    <option>PID 1 — Browser</option>
+                                    <option>PID 2 — Terminal</option>
+                                    <option>PID 3 — Game</option>
+                                    <option>PID 4 — Custom</option>
+                                </select>
+                                <button id="drawVirtualMapBtn" class="xp-button primary">🗺️ DRAW MAP</button>
+                            </div>
+                            <canvas id="virtualMapCanvas" class="retro-canvas" style="height:340px;"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========= TAB: COMPARE ========= -->
+            <div class="tab-content" id="tab-compare">
+                <div class="xp-window">
+                    <div class="window-title-bar">
+                        <div class="title-left"><span class="window-icon">📊</span><span>ALGORITHM COMPARISON + SESSION EXPORT/IMPORT</span></div>
+                        <div class="window-controls"><span class="ctrl-btn minimize">─</span><span class="ctrl-btn maximize">□</span><span class="ctrl-btn close">✕</span></div>
+                    </div>
+                    <div class="window-content">
+                        <div class="toolbar-row">
+                            <button id="compareAllBtn" class="xp-button primary">⚡ COMPARE ALL CPU ALGORITHMS</button>
+                            <button id="exportSessionBtn" class="xp-button">💾 EXPORT SESSION</button>
+                            <input type="file" id="importFileInput" accept=".json" style="display:none">
+                            <button id="importBtn" class="xp-button">📂 IMPORT SESSION</button>
+                            <button id="saveGanttPNGBtn" class="xp-button">🖼️ SAVE GANTT PNG</button>
+                            <button id="saveReportBtn" class="xp-button">📄 GENERATE REPORT</button>
+                        </div>
+                        <div class="compare-charts-area">
+                            <div class="compare-chart-box">
+                                <div class="section-badge">⏳ AVG WAITING TIME</div>
+                                <canvas id="comparisonChartWT" class="retro-canvas" style="height:220px;"></canvas>
+                            </div>
+                            <div class="compare-chart-box">
+                                <div class="section-badge">🔄 AVG TURNAROUND TIME</div>
+                                <canvas id="comparisonChartTAT" class="retro-canvas" style="height:220px;"></canvas>
+                            </div>
+                            <div class="compare-chart-box">
+                                <div class="section-badge">📈 CPU THROUGHPUT</div>
+                                <canvas id="comparisonChartTP" class="retro-canvas" style="height:220px;"></canvas>
+                            </div>
+                        </div>
+                        <div id="compareTable" class="compare-table-area" style="display:none"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========= TAB: IPC / SYNC ========= -->
+            <div class="tab-content" id="tab-ipc">
+                <div class="xp-window">
+                    <div class="window-title-bar">
+                        <div class="title-left"><span class="window-icon">🔗</span><span>IPC & SYNCHRONIZATION — MUTEX · SEMAPHORE · PRODUCER-CONSUMER</span></div>
+                        <div class="window-controls"><span class="ctrl-btn minimize">─</span><span class="ctrl-btn maximize">□</span><span class="ctrl-btn close">✕</span></div>
+                    </div>
+                    <div class="window-content">
+                        <div class="ipc-tabs">
+                            <div class="ipc-tab active" data-itab="prodcons">🍔 PRODUCER-CONSUMER</div>
+                            <div class="ipc-tab" data-itab="readerswriters">📚 READERS-WRITERS</div>
+                            <div class="ipc-tab" data-itab="philosophers">🍽️ DINING PHILOSOPHERS</div>
+                            <div class="ipc-tab" data-itab="semaphore">🚦 SEMAPHORE VISUALIZER</div>
+                        </div>
+
+                        <!-- Producer-Consumer -->
+                        <div class="ipc-tab-content active" id="itab-prodcons">
+                            <div class="toolbar-row" style="margin:16px 0">
+                                <div class="control-group">
+                                    <label class="retro-label">Buffer Size</label>
+                                    <input type="number" id="pcBufferSize" value="5" min="2" max="12" class="retro-input" style="width:60px">
+                                </div>
+                                <div class="control-group">
+                                    <label class="retro-label">Producers</label>
+                                    <input type="number" id="pcProducers" value="2" min="1" max="4" class="retro-input" style="width:60px">
+                                </div>
+                                <div class="control-group">
+                                    <label class="retro-label">Consumers</label>
+                                    <input type="number" id="pcConsumers" value="2" min="1" max="4" class="retro-input" style="width:60px">
+                                </div>
+                                <div class="btn-group">
+                                    <button id="pcStartBtn" class="xp-button primary">▶ START</button>
+                                    <button id="pcStopBtn" class="xp-button danger">⏹ STOP</button>
+                                    <button id="pcResetBtn" class="xp-button">⏮ RESET</button>
+                                </div>
+                            </div>
+                            <canvas id="prodConsCanvas" class="retro-canvas" style="height:300px;"></canvas>
+                            <div id="pcLog" class="ipc-log">— waiting for simulation —</div>
+                        </div>
+
+                        <!-- Readers-Writers -->
+                        <div class="ipc-tab-content" id="itab-readerswriters">
+                            <div class="toolbar-row" style="margin:16px 0">
+                                <div class="control-group">
+                                    <label class="retro-label">Readers</label>
+                                    <input type="number" id="rwReaders" value="3" min="1" max="6" class="retro-input" style="width:60px">
+                                </div>
+                                <div class="control-group">
+                                    <label class="retro-label">Writers</label>
+                                    <input type="number" id="rwWriters" value="2" min="1" max="4" class="retro-input" style="width:60px">
+                                </div>
+                                <div class="btn-group">
+                                    <button id="rwStartBtn" class="xp-button primary">▶ START</button>
+                                    <button id="rwStopBtn" class="xp-button danger">⏹ STOP</button>
+                                </div>
+                            </div>
+                            <canvas id="readersWritersCanvas" class="retro-canvas" style="height:300px;"></canvas>
+                            <div id="rwLog" class="ipc-log">—</div>
+                        </div>
+
+                        <!-- Dining Philosophers -->
+                        <div class="ipc-tab-content" id="itab-philosophers">
+                            <div class="toolbar-row" style="margin:16px 0">
+                                <div class="control-group">
+                                    <label class="retro-label">Philosophers</label>
+                                    <input type="number" id="philCount" value="5" min="3" max="8" class="retro-input" style="width:60px">
+                                </div>
+                                <div class="control-group">
+                                    <label class="retro-label">Strategy</label>
+                                    <select id="philStrategy" class="retro-select">
+                                        <option value="naive">Naive (may deadlock)</option>
+                                        <option value="resource_hierarchy">Resource Hierarchy</option>
+                                        <option value="arbitrator">Arbitrator</option>
+                                    </select>
+                                </div>
+                                <div class="btn-group">
+                                    <button id="philStartBtn" class="xp-button primary">▶ START</button>
+                                    <button id="philStopBtn" class="xp-button danger">⏹ STOP</button>
+                                </div>
+                            </div>
+                            <canvas id="philosophersCanvas" class="retro-canvas" style="height:360px;"></canvas>
+                            <div id="philLog" class="ipc-log">—</div>
+                        </div>
+
+                        <!-- Semaphore visualizer -->
+                        <div class="ipc-tab-content" id="itab-semaphore">
+                            <div class="toolbar-row" style="margin:16px 0">
+                                <div class="control-group">
+                                    <label class="retro-label">Semaphore Init Value</label>
+                                    <input type="number" id="semInitVal" value="2" min="0" max="10" class="retro-input" style="width:60px">
+                                </div>
+                                <div class="control-group">
+                                    <label class="retro-label">Threads</label>
+                                    <input type="number" id="semThreads" value="4" min="2" max="8" class="retro-input" style="width:60px">
+                                </div>
+                                <div class="btn-group">
+                                    <button id="semStartBtn" class="xp-button primary">▶ SIMULATE</button>
+                                    <button id="semStepBtn" class="xp-button">⏭ STEP</button>
+                                    <button id="semResetBtn" class="xp-button">⏮ RESET</button>
+                                </div>
+                            </div>
+                            <canvas id="semaphoreCanvas" class="retro-canvas" style="height:300px;"></canvas>
+                            <div id="semLog" class="ipc-log">—</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="xp-statusbar">
+                
+
+                <span>OS Visualizer_RRS </span>
+                <span id="statusMsg">🟢 Ready</span>
+                <span id="simClock">⏱️ Sim time: 0</span>
+            </div>
+
+        </div>
+    </div>
+    
+    <script src="script.js" defer></script>
+</body>
+</html>
